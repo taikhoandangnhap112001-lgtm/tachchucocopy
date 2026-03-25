@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trình Xử Lý & Sắp Xếp Văn Bản Cao Cấp</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Thư viện để xuất Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            background: linear-gradient(135deg, #f0f4f8 0%, #d9e2ec 100%);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .btn-primary {
+            background: linear-gradient(to right, #2563eb, #3b82f6);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.4);
+        }
+
+        table {
+            border-spacing: 0;
+            width: 100%;
+        }
+        table td {
+            border-bottom: 1px solid #f1f5f9;
+            padding: 12px 16px;
+            transition: background 0.2s;
+        }
+        table tr:last-child td {
+            border-bottom: none;
+        }
+        table tr:hover td {
+            background-color: #f8fafc;
+        }
+        .table-container {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+    <div class="max-w-6xl mx-auto">
+        <!-- Header Section -->
+        <div class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight mb-2">
+                Bộ Lọc Văn Bản <span class="text-blue-600">Thông Minh</span>
+            </h1>
+            <p class="text-gray-500 text-lg">Tự động tách từ, lọc trùng và sắp xếp chuyên nghiệp</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <!-- Vùng Nhập Liệu -->
+            <div class="lg:col-span-5 space-y-4">
+                <div class="glass-card rounded-2xl shadow-xl p-6 border border-white h-full">
+                    <div class="flex items-center gap-2 mb-4 text-gray-700 font-semibold">
+                        <i data-lucide="file-text" class="w-5 h-5 text-blue-500"></i>
+                        Văn bản đầu vào
+                    </div>
+                    <textarea 
+                        id="inputText" 
+                        class="w-full h-96 p-4 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:bg-white outline-none transition-all custom-scrollbar resize-none text-gray-700 leading-relaxed"
+                        placeholder="Dán các từ cách nhau bởi dấu phẩy tại đây...&#10;Ví dụ: Lô, Xưa, Ba, Vôi, Thủ, Du..."
+                    ></textarea>
+                    <div class="mt-4 flex justify-between items-center text-xs text-gray-400">
+                        <span id="charCount">0 ký tự</span>
+                        <span>Sử dụng dấu phẩy (,) để phân tách</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nút Điều Khiển Giữa -->
+            <div class="lg:col-span-2 flex flex-col justify-center gap-4 h-full py-4 lg:py-0 self-center">
+                <button 
+                    onclick="processText()"
+                    class="btn-primary text-white font-bold py-4 px-6 rounded-2xl shadow-lg flex flex-col items-center justify-center gap-2 group"
+                >
+                    <i data-lucide="arrow-right-left" class="w-6 h-6 group-hover:rotate-180 transition-transform duration-500"></i>
+                    <span>Sắp xếp</span>
+                </button>
+            </div>
+
+            <!-- Vùng Kết Quả -->
+            <div class="lg:col-span-5 space-y-4">
+                <div class="glass-card rounded-2xl shadow-xl p-6 border border-white">
+                    <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                        <div class="flex items-center gap-2 text-gray-700 font-semibold">
+                            <i data-lucide="list-checks" class="w-5 h-5 text-green-500"></i>
+                            Kết quả hiển thị
+                        </div>
+                        <div class="flex gap-2">
+                            <button 
+                                onclick="clearData()"
+                                class="flex items-center gap-1 text-xs bg-white hover:bg-red-50 text-red-600 font-medium py-1.5 px-3 rounded-lg border border-red-100 transition shadow-sm"
+                            >
+                                <i data-lucide="trash-2" class="w-3 h-3"></i>
+                                Xóa
+                            </button>
+                            <button 
+                                id="copyBtn"
+                                disabled
+                                onclick="copyToClipboard()"
+                                class="flex items-center gap-1 text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium py-1.5 px-3 rounded-lg border border-blue-100 transition shadow-sm disabled:opacity-30 disabled:grayscale"
+                            >
+                                <i data-lucide="copy" class="w-3 h-3"></i>
+                                Copy
+                            </button>
+                            <button 
+                                onclick="exportToExcel()"
+                                id="exportBtn"
+                                disabled
+                                class="flex items-center gap-1 text-xs bg-green-600 hover:bg-green-700 text-white font-medium py-1.5 px-3 rounded-lg disabled:opacity-30 disabled:grayscale transition shadow-md shadow-green-200"
+                            >
+                                <i data-lucide="download" class="w-3 h-3"></i>
+                                Xuất Excel
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="resultContainer" class="w-full h-[380px] bg-white rounded-xl overflow-auto custom-scrollbar relative border border-gray-100">
+                        <div id="tableWrapper" class="hidden p-1">
+                            <div class="table-container">
+                                <table id="resultTable" class="min-w-full">
+                                    <tbody id="tableBody" class="text-gray-700 text-sm font-medium">
+                                        <!-- Dữ liệu -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <div id="placeholder" class="h-full flex flex-col items-center justify-center text-gray-400 gap-3">
+                            <i data-lucide="inbox" class="w-12 h-12 text-gray-200"></i>
+                            <span class="italic text-sm text-center px-4 text-gray-400">Dán dữ liệu và nhấn Sắp xếp để xem kết quả tại đây</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 flex justify-between items-center">
+                         <span id="wordCountLabel" class="text-xs font-semibold text-blue-600 bg-blue-50 px-3 py-1.5 rounded-full hidden">
+                            0 từ duy nhất
+                         </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-12 text-center text-gray-400 text-xs">
+            <p>Mẹo: Nút Copy cho phép bạn dán trực tiếp vào các ô trong Excel/Google Sheets.</p>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        let processedData = [];
+
+        document.getElementById('inputText').addEventListener('input', function(e) {
+            document.getElementById('charCount').textContent = e.target.value.length + " ký tự";
+        });
+
+        function processText() {
+            const input = document.getElementById('inputText').value;
+            if (!input.trim()) {
+                showToast("Vui lòng nhập văn bản!", "error");
+                return;
+            }
+
+            let words = input.split(',')
+                .map(w => w.trim())
+                .filter(w => w !== "");
+
+            let uniqueWords = [...new Set(words)];
+
+            if (uniqueWords.length === 0) {
+                showToast("Dữ liệu không hợp lệ!", "error");
+                return;
+            }
+
+            processedData = uniqueWords;
+            renderTable(uniqueWords);
+            showToast("Đã xử lý và lọc trùng!", "success");
+        }
+
+        function renderTable(words) {
+            const tableBody = document.getElementById('tableBody');
+            const tableWrapper = document.getElementById('tableWrapper');
+            const placeholder = document.getElementById('placeholder');
+            const exportBtn = document.getElementById('exportBtn');
+            const copyBtn = document.getElementById('copyBtn');
+            const wordCountLabel = document.getElementById('wordCountLabel');
+
+            tableBody.innerHTML = '';
+            
+            for (let i = 0; i < words.length; i += 2) {
+                const tr = document.createElement('tr');
+                
+                const td1 = document.createElement('td');
+                td1.className = "w-1/2 border-r border-gray-100 text-gray-800";
+                td1.textContent = words[i];
+                tr.appendChild(td1);
+
+                const td2 = document.createElement('td');
+                td2.className = "w-1/2 text-gray-800";
+                td2.textContent = words[i + 1] || ""; 
+                tr.appendChild(td2);
+
+                tableBody.appendChild(tr);
+            }
+
+            tableWrapper.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+            exportBtn.disabled = false;
+            copyBtn.disabled = false;
+            
+            wordCountLabel.textContent = `${words.length} từ duy nhất`;
+            wordCountLabel.classList.remove('hidden');
+        }
+
+        function clearData() {
+            document.getElementById('inputText').value = '';
+            document.getElementById('charCount').textContent = "0 ký tự";
+            document.getElementById('tableBody').innerHTML = '';
+            document.getElementById('tableWrapper').classList.add('hidden');
+            document.getElementById('placeholder').classList.remove('hidden');
+            document.getElementById('exportBtn').disabled = true;
+            document.getElementById('copyBtn').disabled = true;
+            document.getElementById('wordCountLabel').classList.add('hidden');
+            processedData = [];
+            showToast("Đã dọn sạch dữ liệu", "info");
+        }
+
+        function copyToClipboard() {
+            if (processedData.length === 0) return;
+
+            let tabString = "";
+            for (let i = 0; i < processedData.length; i += 2) {
+                const col1 = processedData[i];
+                const col2 = processedData[i + 1] || "";
+                tabString += `${col1}\t${col2}\n`;
+            }
+
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = tabString;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast("Đã copy! Bạn có thể dán vào Excel ngay.", "success");
+                } else {
+                    showToast("Không thể copy!", "error");
+                }
+            } catch (err) {
+                showToast("Lỗi khi copy!", "error");
+            }
+            
+            document.body.removeChild(tempTextArea);
+        }
+
+        function exportToExcel() {
+            if (processedData.length === 0) return;
+
+            const excelRows = [];
+            for (let i = 0; i < processedData.length; i += 2) {
+                excelRows.push([processedData[i], processedData[i + 1] || ""]);
+            }
+
+            const worksheet = XLSX.utils.aoa_to_sheet(excelRows);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Sheet1");
+
+            XLSX.writeFile(workbook, "danh-sach-loc.xlsx");
+            showToast("Đã xuất file thành công!", "success");
+        }
+
+        function showToast(msg, type) {
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-green-600',
+                error: 'bg-red-600',
+                info: 'bg-gray-700'
+            };
+            
+            toast.className = `fixed bottom-10 left-1/2 -translate-x-1/2 ${colors[type]} text-white px-6 py-3 rounded-2xl shadow-2xl z-50 transform transition-all duration-300 translate-y-20 opacity-0 flex items-center gap-2 font-medium`;
+            
+            const icon = type === 'success' ? 'check-circle' : (type === 'error' ? 'alert-circle' : 'info');
+            toast.innerHTML = `<i data-lucide="${icon}" class="w-5 h-5"></i><span>${msg}</span>`;
+            
+            document.body.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-20', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
